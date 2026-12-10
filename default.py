@@ -125,6 +125,10 @@ play_movies		  = '{0}/movie/{1}/{2}/'.format(dns,path_username,path_password)
 play_series		  = '{0}/series/{1}/{2}/'.format(dns,path_username,path_password)
 #############################################################################
 adult_tags = ['xxx','xXx','XXX','adult','Adult','ADULT','adults','Adults','ADULTS','porn','Porn','PORN']
+# Set by search() when a freshly prompted search must be reopened under a
+# parameterized folder URL.  The redirect happens after the current directory
+# has been closed at the bottom of this module.
+_redirect_url = ''
 
 def buildcleanurl(url):
 	# Percent-encoded credentials work in both URL paths and query values and
@@ -486,7 +490,8 @@ def _migrate_on_update():
 				'- If a live stream stops, the addon will try to reconnect by itself.\n'
 				'- Watched episodes now show a checkmark in lists.\n'
 				'- Trakt scrobbling is available (enable it in Settings if you use Trakt).\n'
-				'- New "Live TV [Filtered]" menu to filter categories by text.\n\n'
+				'- New "Live TV [Filtered]" menu to filter categories by text.\n'
+				'- Search results no longer reopen the search menu when you browse them.\n\n'
 				'If anything looks odd, restart Kodi once.'
 			) % current_version
 			xbmcgui.Dialog().textviewer(ADDON_NAME, whats_new)
@@ -911,6 +916,16 @@ def search():
 		text = searchdialog()
 		if not text:
 			return
+		# Reopen the results under a folder URL that carries the scope and
+		# query.  Kodi can rebuild that folder after playback or when the user
+		# navigates back into it; without these parameters search() would run
+		# again and show the "Search in" dialog a second time.
+		global _redirect_url
+		_redirect_url = '%s?mode=5&scope=%s&query=%s' % (
+			sys.argv[0],
+			urllib.parse.quote_plus(scope),
+			urllib.parse.quote_plus(str(text)))
+		return
 	_save_search_state(scope, text)
 	query = str(text).strip().casefold()
 	try:
@@ -2317,6 +2332,15 @@ if mode not in (4, 31, 35, 37):
 	except Exception:
 		pass
 	xbmcplugin.endOfDirectory(int(sys.argv[1]))
+
+# A freshly prompted search reopens itself under a parameterized URL so Kodi
+# can rebuild the results folder without prompting for the scope again.
+if _redirect_url:
+	try:
+		xbmc.executebuiltin('Container.Update(%s,replace)' % _redirect_url)
+	except Exception as exc:
+		xbmc.log('%s: unable to open search results: %s' % (
+			ADDON_ID, tools.redact_sensitive(exc)), LOG_NOTICE)
 
 if run_expiry_check:
 	tools.notify_account_expiry_throttled()

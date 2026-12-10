@@ -1,3 +1,10 @@
+# Version 3.9.2 (2026-12-10)
+
+### Fixes & improvements
+- Fixed Search showing the "Search in" menu again after browsing results or returning from playback: the active scope and query are now stored in the results folder URL, so Kodi rebuilds the same results instead of starting over.
+- Opening Search from the main menu still always prompts for a fresh scope and query.
+- Updated the post-update "what's new" dialog to mention the Search fix.
+
 # Version 3.9.1 (2026-11-21)
 
 ### Fixes & improvements
